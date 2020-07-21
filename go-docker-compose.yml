@@ -14,7 +14,7 @@ x-quorum-def:
     /bin/sh -c
     "
     mkdir /data;
-    cp -r /quorum/* /data;
+    cp /quorum/disallowed-nodes.json /quorum/static-nodes.json /data/ ;
     geth --datadir=/data init /config/genesis.json;
     cp /config/keys/accountkey /data/keystore/key;
     cp /config/keys/nodekey /data/geth/nodekey;
