@@ -22,6 +22,6 @@
   {
     "name": "rpcnode",
     "rpcUrl": "http://rpcnode:8545",
-    "transactionManagerUrl": "http://tessera5:9080"
+    "transactionManagerUrl": ""
   }
 ]
