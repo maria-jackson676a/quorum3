@@ -1,6 +1,6 @@
-import { sendTx } from './send-tx'
+import { start } from './app'
 
-sendTx()
+start()
   .then(() => {
     process.exit()
   })
