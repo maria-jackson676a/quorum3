@@ -1,7 +1,7 @@
 const path = require('path');
 const fs = require('fs-extra');
 const Web3 = require('web3');
-const EEAClient = require('web3-eea');
+const Web3Quorum = require('web3js-quorum');
 
 // WARNING: the keys here are demo purposes ONLY. Please use a tool like Orchestrate or EthSigner for production, rather than hard coding private keys
 const { tessera, besu } = require("./keys.js");
@@ -10,33 +10,34 @@ const chainId = 1337;
 // > solcjs --bin --abi simplestorage.sol
 const contractJsonPath = path.resolve(__dirname, '../','contracts','SimpleStorage.json');
 const contractJson = JSON.parse(fs.readFileSync(contractJsonPath));
-const bytecode = contractJson.evm.bytecode.object
+const contractBytecode = contractJson.evm.bytecode.object
 const contractAbi = contractJson.abi;
 // initialize the default constructor with a value `47 = 0x2F`; this value is appended to the bytecode
 const contractConstructorInit = "000000000000000000000000000000000000000000000000000000000000002F";
 
-// Besu doesn't support eth_sendTransaction so we use the eea_sendRawTransaction for things like simple value transfers, contract creation or contract invocation
+// Besu doesn't support eth_sendTransaction so we use the eea_sendRawTransaction(https://besu.hyperledger.org/en/latest/Reference/API-Methods/#eea_sendrawtransaction) for things like simple value transfers, contract creation or contract invocation
 async function createContract(clientUrl, fromPrivateKey, fromPublicKey, toPublicKey) {
   const web3 = new Web3(clientUrl)
-  const web3eea = new EEAClient(web3, chainId);
+  const web3quorum = new Web3Quorum(web3, chainId);
   const txOptions = {
-    data: '0x'+bytecode+contractConstructorInit,
+    data: '0x'+contractBytecode+contractConstructorInit,
     privateKey: fromPrivateKey,
     privateFrom: fromPublicKey,
     privateFor: [toPublicKey]
   };
   console.log("Creating contract...");
-  const txHash = await web3eea.eea.sendRawTransaction(txOptions);
+  // Generate and send the Raw transaction to the Besu node using the eea_sendRawTransaction(https://besu.hyperledger.org/en/latest/Reference/API-Methods/#eea_sendrawtransaction) JSON-RPC call
+  const txHash = await web3quorum.priv.generateAndSendRawTransaction(txOptions);
   console.log("Getting contractAddress from txHash: ", txHash);
-  const privateTxReceipt = await web3.priv.getTransactionReceipt(txHash, fromPublicKey);
-  // console.log("Private Transaction Receipt: ", privateTxReceipt);
+  const privateTxReceipt = await web3quorum.priv.waitForTransactionReceipt(txHash);
+  console.log("Private Transaction Receipt: ", privateTxReceipt);
   return privateTxReceipt;
 };
 
 async function getValueAtAddress(clientUrl, nodeName="node", address, contractAbi, fromPrivateKey, fromPublicKey, toPublicKey) {
   const web3 = new Web3(clientUrl)
-  const web3eea = new EEAClient(web3, chainId);
-  const contract = new web3eea.eth.Contract(contractAbi);
+  const web3quorum = new Web3Quorum(web3, chainId);
+  const contract = new web3quorum.eth.Contract(contractAbi);
   // eslint-disable-next-line no-underscore-dangle
   const functionAbi = contract._jsonInterface.find(e => {
     return e.name === "get";
@@ -48,22 +49,22 @@ async function getValueAtAddress(clientUrl, nodeName="node", address, contractAb
     privateFrom: fromPublicKey,
     privateFor: [toPublicKey]
   };
-  const transactionHash = await web3eea.eea.sendRawTransaction(functionParams);
+  const transactionHash = await web3quorum.priv.generateAndSendRawTransaction(functionParams);
   // console.log(`Transaction hash: ${transactionHash}`);
-  const result = await web3eea.priv.getTransactionReceipt(transactionHash, fromPublicKey);
+  const result = await web3quorum.priv.waitForTransactionReceipt(transactionHash);
   console.log("" + nodeName + " value from deployed contract is: " + result.output);
   return result;
 };
 
 async function setValueAtAddress(clientUrl, address, value, contractAbi, fromPrivateKey, fromPublicKey, toPublicKey) {
   const web3 = new Web3(clientUrl)
-  const web3eea = new EEAClient(web3, chainId);
-  const contract = new web3eea.eth.Contract(contractAbi);
+  const web3quorum = new Web3Quorum(web3, chainId);
+  const contract = new web3quorum.eth.Contract(contractAbi);
   // eslint-disable-next-line no-underscore-dangle
   const functionAbi = contract._jsonInterface.find(e => {
     return e.name === "set";
   });
-  const functionArgs = web3eea.eth.abi
+  const functionArgs = web3quorum.eth.abi
     .encodeParameters(functionAbi.inputs, [value])
     .slice(2);
   const functionParams = {
@@ -73,9 +74,9 @@ async function setValueAtAddress(clientUrl, address, value, contractAbi, fromPri
     privateFrom: fromPublicKey,
     privateFor: [toPublicKey]
   };
-  const transactionHash = await web3eea.eea.sendRawTransaction(functionParams);
+  const transactionHash = await web3quorum.priv.generateAndSendRawTransaction(functionParams);
   console.log(`Transaction hash: ${transactionHash}`);
-  const result = await web3eea.priv.getTransactionReceipt(transactionHash, fromPublicKey);
+  const result = await web3quorum.priv.waitForTransactionReceipt(transactionHash);
   return result;
 };
 
